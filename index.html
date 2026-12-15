@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BURMALDA</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <h1>BURMALDA</h1>
+
+  <div class="reels" id="reels">
+    <div class="reel">❓</div>
+    <div class="reel">❓</div>
+    <div class="reel">❓</div>
+    <div class="reel">❓</div>
+    <div class="reel">❓</div>
+  </div>
+
+  <div class="balance" id="balance">Баланс: 1000 ₽</div>
+
+  <div class="bet-row">
+    <span class="bet-label">Ставка:</span>
+    <input type="number" id="betInput" class="bet-input" value="10" min="1" inputmode="numeric">
+  </div>
+
+  <div class="quick-bets">
+    <button class="quick-btn" data-bet="10">10</button>
+    <button class="quick-btn" data-bet="50">50</button>
+    <button class="quick-btn" data-bet="100">100</button>
+    <button class="quick-btn" data-bet="500">500</button>
+    <button class="quick-btn" data-bet="max">MAX</button>
+  </div>
+
+  <button class="spin-btn" id="spinBtn">КРУТИТЬ</button>
+
+  <div class="result" id="result"></div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
