@@ -17,7 +17,7 @@ const LINES = [
   { name: "столбец 5", cells: [12, 13, 14] },
 ];
 
-let balance = 5000;
+let balance = 1000;
 let bet = 10;
 let spinning = false;
 
