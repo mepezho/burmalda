@@ -1,22 +1,40 @@
-const SYMBOLS = ["🍒", "🍋", "🍊", "🍇", "🔔", "💎", "7️⃣", "⭐"];
-const PAYOUTS = {
-  "7️⃣": 100, "💎": 60, "🔔": 40, "⭐": 30,
-  "🍇": 20, "🍊": 15, "🍋": 10, "🍒": 6,
-};
+const SYMBOLS = ["🍒", "🍋", "🍊", "🍇", "🔔", "💎", "7️⃣"];
+const WILD = "⭐";
+const WILD_CHANCE = 0.05;
+
+// Индексы: flat[col*3 + row], col 0..4, row 0..2
+// 10 линий: 3 горизонтали + 2 диагонали + 5 вертикалей
+const LINES = [
+  { name: "верх",     cells: [0, 3, 6, 9, 12] },
+  { name: "середина", cells: [1, 4, 7, 10, 13] },
+  { name: "низ",      cells: [2, 5, 8, 11, 14] },
+  { name: "V",        cells: [0, 4, 8, 10, 12] },
+  { name: "Λ",        cells: [2, 4, 6, 10, 14] },
+  { name: "столбец 1", cells: [0, 1, 2] },
+  { name: "столбец 2", cells: [3, 4, 5] },
+  { name: "столбец 3", cells: [6, 7, 8] },
+  { name: "столбец 4", cells: [9, 10, 11] },
+  { name: "столбец 5", cells: [12, 13, 14] },
+];
 
 let balance = 1000;
 let bet = 10;
 let spinning = false;
 
 const reels = document.querySelectorAll(".reel");
+const cells = document.querySelectorAll(".cell");
 const balanceEl = document.getElementById("balance");
 const betInput = document.getElementById("betInput");
 const quickBtns = document.querySelectorAll(".quick-btn");
 const resultEl = document.getElementById("result");
 const spinBtn = document.getElementById("spinBtn");
 
+function fmt(n) {
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
 function updateBalance() {
-  balanceEl.textContent = `Баланс: ${balance} ₽`;
+  balanceEl.textContent = `Баланс: ${fmt(balance)} ₽`;
 }
 
 function updateBet() {
@@ -69,29 +87,98 @@ quickBtns.forEach(b => {
 });
 
 function randomSymbol() {
+  if (Math.random() < WILD_CHANCE) return WILD;
   return SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+}
+
+function multForCount(cnt) {
+  if (cnt <= 3) return 2;
+  if (cnt === 4) return 3;
+  return 5;
+}
+
+// Ищем максимальную ПОДРЯД идущую цепочку одинаковых символов (с учётом wild)
+function evaluateLine(line) {
+  const len = line.length;
+  const candidates = [...SYMBOLS, WILD];
+
+  let best = null;
+
+  for (const sym of candidates) {
+    let curLen = 0;
+    let curStart = -1;
+    let maxLen = 0;
+    let maxStart = -1;
+
+    for (let i = 0; i < len; i++) {
+      const isMatch = (sym === WILD)
+        ? (line[i] === WILD)
+        : (line[i] === sym || line[i] === WILD);
+
+      if (isMatch) {
+        if (curLen === 0) curStart = i;
+        curLen++;
+        if (curLen > maxLen) {
+          maxLen = curLen;
+          maxStart = curStart;
+        }
+      } else {
+        curLen = 0;
+        curStart = -1;
+      }
+    }
+
+    if (maxLen < 3) continue;
+
+    const chainCells = [];
+    for (let k = 0; k < maxLen; k++) chainCells.push(maxStart + k);
+
+    // Для не-wild: в цепочке должен быть хотя бы один сам символ (не только wild)
+    if (sym !== WILD) {
+      const hasSym = chainCells.some(i => line[i] === sym);
+      if (!hasSym) continue;
+    }
+
+    if (
+      !best ||
+      maxLen > best.count ||
+      (maxLen === best.count && best.symbol === WILD && sym !== WILD)
+    ) {
+      best = {
+        symbol: sym,
+        count: maxLen,
+        start: maxStart,
+        cells: chainCells,
+        multiplier: multForCount(maxLen),
+      };
+    }
+  }
+
+  return best ? [best] : [];
 }
 
 async function spin() {
   if (spinning) return;
   if (bet > balance) {
-    resultEl.textContent = "Недостаточно средств!";
-    resultEl.style.color = "#ff4444";
+    resultEl.innerHTML = `<div class="line-none">Нема бабла</div>`;
     return;
   }
 
   spinning = true;
   updateBet();
+  cells.forEach(c => c.classList.remove("win"));
 
   balance -= bet;
   updateBalance();
-  resultEl.textContent = "";
-  resultEl.style.color = "#ffd700";
+  resultEl.innerHTML = "";
 
   reels.forEach(r => r.classList.add("spin"));
 
-  const final = Array.from({ length: 5 }, randomSymbol);
-  const stopTimes = [600, 800, 1000, 1200, 1400];
+  const final = Array.from({ length: 5 }, () =>
+    Array.from({ length: 3 }, randomSymbol)
+  );
+
+  const stopTimes = [700, 900, 1100, 1300, 1500];
   const startTime = performance.now();
   const stopped = [false, false, false, false, false];
 
@@ -99,14 +186,13 @@ async function spin() {
     function tick() {
       const elapsed = performance.now() - startTime;
       for (let i = 0; i < 5; i++) {
-        if (!stopped[i]) {
-          if (elapsed >= stopTimes[i]) {
-            reels[i].textContent = final[i];
-            reels[i].classList.remove("spin");
-            stopped[i] = true;
-          } else {
-            reels[i].textContent = randomSymbol();
-          }
+        if (stopped[i]) continue;
+        if (elapsed >= stopTimes[i]) {
+          for (let j = 0; j < 3; j++) cells[i * 3 + j].textContent = final[i][j];
+          reels[i].classList.remove("spin");
+          stopped[i] = true;
+        } else {
+          for (let j = 0; j < 3; j++) cells[i * 3 + j].textContent = randomSymbol();
         }
       }
       if (stopped.every(s => s)) resolve();
@@ -119,62 +205,77 @@ async function spin() {
 }
 
 function checkWin(final) {
-  const counts = {};
-  final.forEach(s => {
-    counts[s] = (counts[s] || 0) + 1;
-  });
-
-  let bestSymbol = null;
-  let bestCount = 0;
-  for (const [sym, cnt] of Object.entries(counts)) {
-    if (cnt > bestCount) {
-      bestCount = cnt;
-      bestSymbol = sym;
+  const flat = [];
+  for (let col = 0; col < 5; col++) {
+    for (let row = 0; row < 3; row++) {
+      flat.push(final[col][row]);
     }
   }
 
-  let won = 0;
-  let msg = "";
-  let color = "#ffd700";
+  const winners = [];
+  const winningCellIndices = new Set();
 
-  if (bestCount === 5) {
-    const mult = PAYOUTS[bestSymbol];
-    won = bet * mult;
-    msg = `🎉🎉 ДЖЕКПОТ! ${bestSymbol}×5 +${won} ₽ (×${mult})`;
-    color = "#00ff88";
-  } else if (bestCount === 4) {
-    const mult = Math.floor(PAYOUTS[bestSymbol] / 2);
-    won = bet * mult;
-    msg = `🔥 ${bestSymbol}×4 +${won} ₽ (×${mult})`;
-    color = "#00ff88";
-  } else if (bestCount === 3) {
-    const mult = Math.max(1, Math.floor(PAYOUTS[bestSymbol] / 4));
-    won = bet * mult;
-    msg = `✨ ${bestSymbol}×3 +${won} ₽ (×${mult})`;
-    color = "#ffd700";
-  } else if (bestCount === 2) {
-    won = bet;
-    msg = `Пара ${bestSymbol} — ставка возвращена`;
-    color = "#888";
-  } else {
-    msg = "Повезёт в следующий раз 💸";
-    color = "#ff4444";
+  LINES.forEach(line => {
+    const lineSymbols = line.cells.map(idx => flat[idx]);
+    const lineWinners = evaluateLine(lineSymbols);
+    lineWinners.forEach(w => {
+      winners.push({ ...w, lineName: line.name });
+      w.cells.forEach(localIdx => {
+        winningCellIndices.add(line.cells[localIdx]);
+      });
+    });
+  });
+
+  let running = bet;
+  const steps = [];
+
+  if (winners.length > 0) {
+    winners.forEach(w => {
+      const prev = running;
+      running = prev * w.multiplier;
+      const usedWild = w.cells.some(i => {
+        const globalIdx = LINES.find(l => l.name === w.lineName).cells[i];
+        return flat[globalIdx] === WILD;
+      });
+      steps.push({
+        symbol: w.symbol,
+        count: w.count,
+        mult: w.multiplier,
+        prev,
+        next: running,
+        usedWild,
+        lineName: w.lineName,
+      });
+    });
   }
 
-  balance += won;
-  updateBalance();
-  resultEl.textContent = msg;
-  resultEl.style.color = color;
+  const totalWon = winners.length > 0 ? running : 0;
+  const net = totalWon - bet;
 
-  if (won > 0) {
-    resultEl.classList.remove("win-flash");
-    void resultEl.offsetWidth;
-    resultEl.classList.add("win-flash");
-    reels.forEach(r => {
-      r.classList.remove("win-flash");
-      void r.offsetWidth;
-      r.classList.add("win-flash");
-    });
+  balance += totalWon;
+  updateBalance();
+
+  let html = "";
+
+  if (steps.length > 0) {
+    html += steps.map(s => {
+      const wildNote = s.usedWild ? " +⭐" : "";
+      return `<div class="line-info">${s.lineName}: ${s.symbol}×${s.count}${wildNote} → ${fmt(s.prev)} × ${s.mult} = ${fmt(s.next)} ₽</div>`;
+    }).join("");
+  } else {
+    html += `<div class="line-none">Нет совпадений</div>`;
+  }
+
+  html += `<div class="line-divider"></div>`;
+
+  const sign = net >= 0 ? "+" : "";
+  const totalClass = net >= 0 ? "total-win" : "total-lose";
+  html += `<div class="line-total ${totalClass}">Итог: ${sign}${fmt(net)} ₽</div>`;
+
+  resultEl.innerHTML = html;
+
+  if (winners.length > 0) {
+    winningCellIndices.forEach(idx => cells[idx].classList.add("win"));
   }
 
   if (bet > balance && balance >= 1) {
@@ -185,8 +286,7 @@ function checkWin(final) {
   spinning = false;
 
   if (balance < 1) {
-    resultEl.textContent = "GameOver. Refresh page";
-    resultEl.style.color = "#ff4444";
+    resultEl.innerHTML = `<div class="line-none">GameOver. Refresh page</div>`;
   }
 
   updateBet();

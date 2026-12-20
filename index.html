@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Burmalda</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <h1>BURMALDA</h1>
+
+  <div class="reels" id="reels">
+    <div class="reel">
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+    </div>
+    <div class="reel">
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+    </div>
+    <div class="reel">
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+    </div>
+    <div class="reel">
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+    </div>
+    <div class="reel">
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+      <div class="cell">❓</div>
+    </div>
+  </div>
+
+  <div class="balance" id="balance">Баланс: 1000 ₽</div>
+
+  <div class="bet-row">
+    <span class="bet-label">Ставка:</span>
+    <input type="number" id="betInput" class="bet-input" value="10" min="1" inputmode="numeric">
+  </div>
+
+  <div class="quick-bets">
+    <button class="quick-btn" data-bet="10">10</button>
+    <button class="quick-btn" data-bet="50">50</button>
+    <button class="quick-btn" data-bet="100">100</button>
+    <button class="quick-btn" data-bet="500">500</button>
+    <button class="quick-btn" data-bet="max">MAX</button>
+  </div>
+
+  <button class="spin-btn" id="spinBtn">КРУТИТЬ</button>
+
+  <div class="payout-info">
+    <span class="payout-title">Множители:</span>
+    <span class="payout-item">3 → ×2</span>
+    <span class="payout-item">4 → ×3</span>
+    <span class="payout-item">5 → ×5</span>
+    <span class="payout-item">⭐ = wild</span>
+  </div>
+
+  <div class="result" id="result"></div>
+
+  <div class="footer">
+    © 2026 Created by <span class="footer-name">mepezho</span> 
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
