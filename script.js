@@ -69,9 +69,41 @@ betInput.addEventListener("input", () => {
 
 betInput.addEventListener("blur", () => {
   if (spinning) return;
-  if (bet > balance) bet = balance;
-  if (bet < 1) bet = 1;
-  betInput.value = bet;
+  
+  const raw = betInput.value;
+  const caretPos = betInput.selectionStart ?? raw.length;
+
+  let digitBeforeCaret = 0;
+  for (let i = 0; i < caretPos; i++){
+    if (/\d/.test(raw[i])) digitsBeforeCaret++;
+  }
+
+  const digitOnly = raw.replace(/\D/g, "");
+
+  if (digitOnly === ""){
+    bet = 0;
+    betInput.value = "";
+    updateBet();
+    return;
+  }
+
+  let v = parseInt(digitOnly, 10);
+  if (isNaN(v) || v < 1) v = 1;
+  bet = v;
+
+  const formatted = fmt(v);
+  betInput.value = formatted;
+
+  let newCaret = 0;
+  let digitsSeen = 0;
+  for (let i = 0; i < formatted.length && digitsSeen < digitsBeforeCaret; i++){
+    if (/\d/.test(formatted[i])) digitsSeen++;
+    newCaret = i + 1;
+  }
+
+  if (digitsBeforeCaret === 0) newCaret = 0;
+  betInput.setSelectionRange(newCaret, newCaret);
+
   updateBet();
 });
 
