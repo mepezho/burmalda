@@ -1,20 +1,32 @@
-const SYMBOLS = ["🍒", "🍋", "🍊", "🍇", "🔔", "💎", "7️⃣"];
-const WILD = "⭐";
+const SYMBOLS = ["🍑", "🍌", "🍎", "🍇", "7️⃣", "🔔", "💎"];
+const WILD = "🍾";
 const WILD_CHANCE = 0.05;
 
 // Индексы: flat[col*3 + row], col 0..4, row 0..2
-// 10 линий: 3 горизонтали + 2 диагонали + 5 вертикалей
 const LINES = [
-  { name: "верх",     cells: [0, 3, 6, 9, 12] },
-  { name: "середина", cells: [1, 4, 7, 10, 13] },
-  { name: "низ",      cells: [2, 5, 8, 11, 14] },
-  { name: "V",        cells: [0, 4, 8, 10, 12] },
-  { name: "Λ",        cells: [2, 4, 6, 10, 14] },
+  // Горизонтали
+  { name: "верх",      cells: [0, 3, 6, 9, 12] },
+  { name: "середина",  cells: [1, 4, 7, 10, 13] },
+  { name: "низ",       cells: [2, 5, 8, 11, 14] },
+
+  // V, Λ, U, ∩, <, > — всегда активны
+  { name: "V",         cells: [0, 4, 8, 10, 12] },
+  { name: "Λ",         cells: [2, 4, 6, 10, 14] },
+  { name: "U",         cells: [0, 5, 8, 11, 12] },
+  { name: "∩",         cells: [2, 3, 6, 9, 14] },
+  { name: "<",         cells: [0, 5, 6, 11, 12] },
+  { name: ">",         cells: [2, 3, 8, 9, 14] },
+
+  // Вертикали
   { name: "столбец 1", cells: [0, 1, 2] },
   { name: "столбец 2", cells: [3, 4, 5] },
   { name: "столбец 3", cells: [6, 7, 8] },
   { name: "столбец 4", cells: [9, 10, 11] },
   { name: "столбец 5", cells: [12, 13, 14] },
+
+  // Фигуры
+  { name: "квадрат",   cells: [3, 6, 9, 10, 11, 8, 5, 4] },
+  { name: "ромб",      cells: [6, 10, 8, 4] },
 ];
 
 let balance = 5000;
@@ -33,13 +45,17 @@ function fmt(n) {
   return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
+function parseNum(str) {
+  return parseInt(String(str).replace(/,/g, ""), 10);
+}
+
 function updateBalance() {
   balanceEl.textContent = `Баланс: ${fmt(balance)} ₽`;
 }
 
 function updateBet() {
   betInput.disabled = spinning;
-  spinBtn.disabled = spinning || bet > balance || balance < 1;
+  spinBtn.disabled = spinning || bet > balance || bet < 1 || balance < 1;
   quickBtns.forEach(b => {
     if (b.dataset.bet === "max") {
       b.disabled = spinning || balance < 1;
@@ -51,43 +67,35 @@ function updateBet() {
 
 function setBet(value) {
   if (spinning) return;
-  let v = parseInt(value, 10);
+  let v = parseNum(value);
   if (isNaN(v) || v < 1) v = 1;
   if (v > balance) v = balance;
   bet = v;
-  betInput.value = bet;
+  betInput.value = fmt(bet);
   updateBet();
 }
 
 betInput.addEventListener("input", () => {
   if (spinning) return;
-  let v = parseInt(betInput.value, 10);
-  if (isNaN(v) || v < 1) v = 1;
-  bet = v;
-  updateBet();
-});
 
-betInput.addEventListener("blur", () => {
-  if (spinning) return;
-  
   const raw = betInput.value;
   const caretPos = betInput.selectionStart ?? raw.length;
 
-  let digitBeforeCaret = 0;
-  for (let i = 0; i < caretPos; i++){
+  let digitsBeforeCaret = 0;
+  for (let i = 0; i < caretPos; i++) {
     if (/\d/.test(raw[i])) digitsBeforeCaret++;
   }
 
-  const digitOnly = raw.replace(/\D/g, "");
+  const digitsOnly = raw.replace(/\D/g, "");
 
-  if (digitOnly === ""){
+  if (digitsOnly === "") {
     bet = 0;
     betInput.value = "";
     updateBet();
     return;
   }
 
-  let v = parseInt(digitOnly, 10);
+  let v = parseInt(digitsOnly, 10);
   if (isNaN(v) || v < 1) v = 1;
   bet = v;
 
@@ -96,14 +104,23 @@ betInput.addEventListener("blur", () => {
 
   let newCaret = 0;
   let digitsSeen = 0;
-  for (let i = 0; i < formatted.length && digitsSeen < digitsBeforeCaret; i++){
+  for (let i = 0; i < formatted.length && digitsSeen < digitsBeforeCaret; i++) {
     if (/\d/.test(formatted[i])) digitsSeen++;
     newCaret = i + 1;
   }
-
   if (digitsBeforeCaret === 0) newCaret = 0;
   betInput.setSelectionRange(newCaret, newCaret);
 
+  updateBet();
+});
+
+betInput.addEventListener("blur", () => {
+  if (spinning) return;
+  let v = parseNum(betInput.value);
+  if (isNaN(v) || v < 1) v = 1;
+  if (v > balance) v = balance;
+  bet = v;
+  betInput.value = fmt(bet);
   updateBet();
 });
 
@@ -129,7 +146,6 @@ function multForCount(cnt) {
   return 5;
 }
 
-// Ищем максимальную ПОДРЯД идущую цепочку одинаковых символов (с учётом wild)
 function evaluateLine(line) {
   const len = line.length;
   const candidates = [...SYMBOLS, WILD];
@@ -165,7 +181,6 @@ function evaluateLine(line) {
     const chainCells = [];
     for (let k = 0; k < maxLen; k++) chainCells.push(maxStart + k);
 
-    // Для не-wild: в цепочке должен быть хотя бы один сам символ (не только wild)
     if (sym !== WILD) {
       const hasSym = chainCells.some(i => line[i] === sym);
       if (!hasSym) continue;
@@ -191,8 +206,12 @@ function evaluateLine(line) {
 
 async function spin() {
   if (spinning) return;
+  if (bet < 1) {
+    resultEl.innerHTML = `<div class="line-none">Введи ставку!</div>`;
+    return;
+  }
   if (bet > balance) {
-    resultEl.innerHTML = `<div class="line-none">Нема бабла</div>`;
+    resultEl.innerHTML = `<div class="line-none">Недостаточно средств!</div>`;
     return;
   }
 
@@ -251,7 +270,7 @@ function checkWin(final) {
     const lineSymbols = line.cells.map(idx => flat[idx]);
     const lineWinners = evaluateLine(lineSymbols);
     lineWinners.forEach(w => {
-      winners.push({ ...w, lineName: line.name });
+      winners.push({ ...w, lineName: line.name, lineRef: line });
       w.cells.forEach(localIdx => {
         winningCellIndices.add(line.cells[localIdx]);
       });
@@ -265,10 +284,7 @@ function checkWin(final) {
     winners.forEach(w => {
       const prev = running;
       running = prev * w.multiplier;
-      const usedWild = w.cells.some(i => {
-        const globalIdx = LINES.find(l => l.name === w.lineName).cells[i];
-        return flat[globalIdx] === WILD;
-      });
+      const usedWild = w.cells.some(i => flat[w.lineRef.cells[i]] === WILD);
       steps.push({
         symbol: w.symbol,
         count: w.count,
@@ -291,7 +307,7 @@ function checkWin(final) {
 
   if (steps.length > 0) {
     html += steps.map(s => {
-      const wildNote = s.usedWild ? " +⭐" : "";
+      const wildNote = s.usedWild ? " +🍾" : "";
       return `<div class="line-info">${s.lineName}: ${s.symbol}×${s.count}${wildNote} → ${fmt(s.prev)} × ${s.mult} = ${fmt(s.next)} ₽</div>`;
     }).join("");
   } else {
@@ -312,13 +328,13 @@ function checkWin(final) {
 
   if (bet > balance && balance >= 1) {
     bet = balance;
-    betInput.value = bet;
+    betInput.value = fmt(bet);
   }
 
   spinning = false;
 
   if (balance < 1) {
-    resultEl.innerHTML = `<div class="line-none">GameOver. Refresh page</div>`;
+    resultEl.innerHTML = `<div class="line-none">Игра окончена! 😅 Обнови страницу, чтобы начать заново.</div>`;
   }
 
   updateBet();
